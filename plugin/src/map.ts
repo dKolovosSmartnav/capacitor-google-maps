@@ -20,6 +20,8 @@ import type {
   Polyline,
   PolylineCallbackData,
   TileOverlay,
+  UpdateMarkerOptions,
+  SetMarkerVisibilityOptions,
 } from './definitions';
 import { LatLngBounds, MapType } from './definitions';
 import type { CreateMapArgs } from './implementation';
@@ -39,6 +41,8 @@ export interface GoogleMapInterface {
   addTileOverlay(tileOverlay: TileOverlay): Promise<{ id: string }>;
   removeTileOverlay(id: string): Promise<void>;
   addMarker(marker: Marker): Promise<string>;
+  updateMarker(options: UpdateMarkerOptions): Promise<void>;
+  setMarkerVisibility(options: SetMarkerVisibilityOptions): Promise<void>;
   addMarkers(markers: Marker[]): Promise<string[]>;
   removeMarker(id: string): Promise<void>;
   removeMarkers(ids: string[]): Promise<void>;
@@ -377,6 +381,42 @@ export class GoogleMap {
     });
 
     return res.id;
+  }
+
+  /**
+   * Animation of marker
+   */
+  async updateMarker(
+    markerId: string,
+    lat: number,
+    lng: number,
+    markerIcon: string,
+    bearing?: number,
+    duration = 1000,
+  ): Promise<void> {
+    await CapacitorGoogleMaps.updateMarker({
+      id: this.id,
+      markerId,
+      lat,
+      lng,
+      markerIcon,
+      bearing,
+      duration,
+    });
+  }
+
+  /**
+   * Sets the visibility of a marker
+   *
+   * @param options
+   * @returns
+   */
+  async setMarkerVisibility(markerId: string, isVisible: boolean): Promise<void> {
+    return CapacitorGoogleMaps.setMarkerVisibility({
+      id: this.id,
+      markerId: markerId,
+      isVisible: isVisible,
+    });
   }
 
   /**

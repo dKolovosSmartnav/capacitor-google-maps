@@ -29,6 +29,8 @@ import type {
   AddPolylinesArgs,
   RemovePolylinesArgs,
   RemoveTileOverlayArgs,
+  UpdateMarkerArgs,
+  SetMarkerVisibilityArgs,
 } from './implementation';
 
 export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogleMapsPlugin {
@@ -333,6 +335,72 @@ export class CapacitorGoogleMapsWeb extends WebPlugin implements CapacitorGoogle
     this.currMarkerId++;
 
     return { id: id };
+  }
+
+  async updateMarker(_args: UpdateMarkerArgs): Promise<void> {
+    const { id, markerId, lat, lng, markerIcon, bearing, duration = 1000 } = _args;
+    const mapData = this.maps[id];
+    if (!mapData) {
+      throw new Error(`Map with id '${id}' not found`);
+    }
+    const marker = mapData.markers[markerId];
+    if (!marker) {
+      throw new Error(`Marker '${markerId}' not found on map '${id}'`);
+    }
+
+    const start = marker.position as google.maps.LatLngLiteral;
+    const end = { lat, lng };
+    const content = marker.content as HTMLElement | null;
+
+    // Swap icon if provided
+    if (markerIcon && content) {
+      const img = content.querySelector('img') as HTMLImageElement | null;
+      if (img) {
+        img.src = markerIcon;
+      }
+    }
+
+    // Set rotation directly to the given bearing — no interpolation from previous value
+    if (bearing !== undefined && content) {
+      content.style.transform = `rotate(${bearing % 360}deg)`;
+      content.dataset.bearing = String(bearing % 360);
+    }
+
+    const startTime = performance.now();
+
+    return new Promise<void>((resolve) => {
+      const step = (now: number) => {
+        const t = Math.min((now - startTime) / duration, 1);
+        marker.position = {
+          lat: start.lat + (end.lat - start.lat) * t,
+          lng: start.lng + (end.lng - start.lng) * t,
+        };
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          resolve();
+        }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+
+  async setMarkerVisibility(_args: SetMarkerVisibilityArgs): Promise<void> {
+    const { id, markerId, isVisible } = _args;
+    const mapData = this.maps[id];
+    if (!mapData) {
+      throw new Error(`Map with id '${id}' not found`);
+    }
+    const marker = mapData.markers[markerId];
+    if (!marker) {
+      throw new Error(`Marker '${markerId}' not found on map '${id}'`);
+    }
+
+    const content = marker.content as HTMLElement | null;
+    if (content) {
+      content.style.display = isVisible ? '' : 'none';
+    }
   }
 
   async removeMarkers(_args: RemoveMarkersArgs): Promise<void> {

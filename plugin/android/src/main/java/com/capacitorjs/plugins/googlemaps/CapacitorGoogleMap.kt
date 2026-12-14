@@ -20,6 +20,14 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import java.io.InputStream
 import java.net.URL
+import android.animation.ValueAnimator
+import android.animation.AnimatorListenerAdapter
+import android.animation.Animator
+import com.google.android.gms.maps.model.LatLng
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlin.collections.get
 
 class CapacitorGoogleMap(
         val id: String,
@@ -334,6 +342,103 @@ class CapacitorGoogleMap(
             callback(Result.failure(e))
         }
     }
+
+    fun updateMarker(markerId: String, lat: Double, lng: Double, markerIcon: String, bearing: Float?, duration: Long, callback: (Result<Unit>) -> Unit) {
+        try {
+            googleMap ?: throw GoogleMapNotAvailable()
+
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    val wrapper = markers[markerId] ?: throw MarkerNotFoundError()
+                    val marker = wrapper.googleMapMarker
+                        ?: throw GoogleMapsError("GoogleMap Marker not available")
+
+                    if (markerIcons.contains(markerIcon)) {
+                        val cachedBitmap = markerIcons[markerIcon]
+                        marker.setIcon(getResizedIcon(cachedBitmap!!, wrapper))
+                    } else {
+                        try {
+                            var stream: InputStream? = null
+                            if (markerIcon.startsWith("https:")) {
+                                stream = URL(markerIcon).openConnection().getInputStream()
+                            } else {
+                                stream = delegate.context.assets.open("public/${markerIcon}")
+                            }
+                            var bitmap = BitmapFactory.decodeStream(stream)
+                            markerIcons[markerIcon] = bitmap
+                            marker.setIcon(getResizedIcon(bitmap, wrapper))
+                        } catch (e: Exception) {
+                            var detailedMessage = "${e.javaClass} - ${e.localizedMessage}"
+                            if (markerIcon.endsWith(".svg")) {
+                                detailedMessage = "SVG not supported"
+                            }
+
+                            Log.w(
+                                "CapacitorGoogleMaps",
+                                "Could not load image '${markerIcon}': ${detailedMessage}. Using default marker icon."
+                            )
+                        }
+                    }
+
+                    // Set rotation directly to the given bearing — no interpolation from previous value
+                    if (bearing != null) {
+                        marker.rotation = bearing
+                    }
+
+                    val startPos = marker.position
+                    val endPos = LatLng(lat, lng)
+
+                    ValueAnimator.ofFloat(0f, 1f).apply {
+                        this.duration = duration
+                        addUpdateListener { anim ->
+                            val fraction = anim.animatedValue as Float
+                            val newLat = startPos.latitude +
+                                    fraction * (endPos.latitude - startPos.latitude)
+                            val newLng = startPos.longitude +
+                                    fraction * (endPos.longitude - startPos.longitude)
+                            marker.position = LatLng(newLat, newLng)
+                        }
+                        addListener(object : AnimatorListenerAdapter() {
+                            override fun onAnimationEnd(animation: Animator) {
+                                callback(Result.success(Unit))
+                            }
+                        })
+                    }.start()
+                } catch (e: GoogleMapsError) {
+                    callback(Result.failure(e))
+                } catch (e: Exception) {
+                    callback(Result.failure(GoogleMapsError(e.localizedMessage ?: "Animation error")))
+                }
+            }
+        } catch (e: GoogleMapsError) {
+            callback(Result.failure(e))
+        }
+    }
+
+    fun setMarkerVisibility(markerId: String, isVisible: Boolean, callback: (Result<Unit>) -> Unit) {
+        try {
+            googleMap ?: throw GoogleMapNotAvailable()
+
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    val wrapper = markers[markerId] ?: throw MarkerNotFoundError()
+                    val marker = wrapper.googleMapMarker
+                        ?: throw GoogleMapsError("GoogleMap Marker not available")
+
+                    marker.isVisible = isVisible
+
+                    callback(Result.success(Unit))
+                } catch (e: GoogleMapsError) {
+                    callback(Result.failure(e))
+                } catch (e: Exception) {
+                    callback(Result.failure(GoogleMapsError(e.localizedMessage ?: "Visibility update error")))
+                }
+            }
+        } catch (e: GoogleMapsError) {
+            callback(Result.failure(e))
+        }
+    }
+
 
     fun addPolygons(newPolygons: List<CapacitorGoogleMapsPolygon>, callback: (ids: Result<List<String>>) -> Unit) {
         try {
@@ -900,6 +1005,8 @@ class CapacitorGoogleMap(
                 markerOptions.icon(BitmapDescriptorFactory.defaultMarker(marker.colorHue!!))
             }
         }
+
+        marker.bearing?.let { markerOptions.rotation(it) } // update marker options with rotation before return.
 
         marker.markerOptions = markerOptions
 

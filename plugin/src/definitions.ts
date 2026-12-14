@@ -145,6 +145,28 @@ export interface StyleSpan {
 }
 
 /**
+ * Options for updating a marker's position, bearing, duration, and icon.
+ */
+export interface UpdateMarkerOptions {
+  id: string;
+  markerId: string;
+  lat: number;
+  lng: number;
+  bearing?: number;
+  duration?: number;
+  markerIcon: string;
+}
+
+/**
+ * Options for setting the visibility of a marker.
+ */
+export interface SetMarkerVisibilityOptions {
+  id: string;
+  markerId: string;
+  isVisible: boolean;
+}
+
+/**
  * For web, all the javascript Google Maps options are available as
  * GoogleMapConfig extends google.maps.MapOptions.
  * For iOS and Android only the config options declared on GoogleMapConfig are available.
@@ -460,6 +482,11 @@ export interface Marker {
    * @default 0
    */
   zIndex?: number;
+
+  /**
+   * Specifies the initial bearing of the marker if exists upon the creation.
+   */
+  bearing?: number;
 }
 
 /**

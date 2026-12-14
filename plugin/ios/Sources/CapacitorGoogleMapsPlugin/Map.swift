@@ -1,7 +1,8 @@
+import Capacitor
 import Foundation
 import GoogleMaps
-import Capacitor
 import GoogleMapsUtils
+import QuartzCore
 
 public struct LatLng: Codable {
     let lat: Double
@@ -25,8 +26,12 @@ class GMViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
 
-        let camera = GMSCameraPosition.camera(withLatitude: cameraPosition["latitude"] ?? 0, longitude: cameraPosition["longitude"] ?? 0, zoom: Float(cameraPosition["zoom"] ?? 12))
-        let frame = CGRect(x: mapViewBounds["x"] ?? 0, y: mapViewBounds["y"] ?? 0, width: mapViewBounds["width"] ?? 0, height: mapViewBounds["height"] ?? 0)
+        let camera = GMSCameraPosition.camera(
+            withLatitude: cameraPosition["latitude"] ?? 0,
+            longitude: cameraPosition["longitude"] ?? 0, zoom: Float(cameraPosition["zoom"] ?? 12))
+        let frame = CGRect(
+            x: mapViewBounds["x"] ?? 0, y: mapViewBounds["y"] ?? 0,
+            width: mapViewBounds["width"] ?? 0, height: mapViewBounds["height"] ?? 0)
         if let id = mapId {
             let gmsId = GMSMapID(identifier: id)
             self.GMapView = GMSMapView(frame: frame, mapID: gmsId, camera: camera)
@@ -41,12 +46,14 @@ class GMViewController: UIViewController {
     func initClusterManager(_ minClusterSize: Int?) {
         let iconGenerator = GMUDefaultClusterIconGenerator()
         let algorithm = GMUNonHierarchicalDistanceBasedAlgorithm()
-        let renderer = GMUDefaultClusterRenderer(mapView: self.GMapView, clusterIconGenerator: iconGenerator)
+        let renderer = GMUDefaultClusterRenderer(
+            mapView: self.GMapView, clusterIconGenerator: iconGenerator)
         self.minimumClusterSize = minClusterSize
         if let minClusterSize = minClusterSize {
             renderer.minimumClusterSize = UInt(minClusterSize)
         }
-        self.clusterManager = GMUClusterManager(map: self.GMapView, algorithm: algorithm, renderer: renderer)
+        self.clusterManager = GMUClusterManager(
+            map: self.GMapView, algorithm: algorithm, renderer: renderer)
     }
 
     func destroyClusterManager() {
@@ -82,6 +89,7 @@ public class Map {
     var circles = [Int: GMSCircle]()
     var polylines = [Int: GMSPolyline]()
     var markerIcons = [String: UIImage]()
+    var markerIconSizes = [Int: CGSize]()
 
     // swiftlint:disable identifier_name
     public static let MAP_TAG = 99999
@@ -108,16 +116,17 @@ public class Map {
                 "width": self.config.width,
                 "height": self.config.height,
                 "x": self.config.x,
-                "y": self.config.y
+                "y": self.config.y,
             ]
 
             self.mapViewController.cameraPosition = [
                 "latitude": self.config.center.lat,
                 "longitude": self.config.center.lng,
-                "zoom": self.config.zoom
+                "zoom": self.config.zoom,
             ]
 
-            self.targetViewController = self.getTargetContainer(refWidth: self.config.width, refHeight: self.config.height)
+            self.targetViewController = self.getTargetContainer(
+                refWidth: self.config.width, refHeight: self.config.height)
 
             if let target = self.targetViewController {
                 target.tag = Map.MAP_TAG
@@ -140,8 +149,10 @@ public class Map {
                 }
             }
 
-            let minZoom = self.config.minZoom.map { Float($0) } ?? self.mapViewController.GMapView.minZoom
-            let maxZoom = self.config.maxZoom.map { Float($0) } ?? self.mapViewController.GMapView.maxZoom
+            let minZoom =
+                self.config.minZoom.map { Float($0) } ?? self.mapViewController.GMapView.minZoom
+            let maxZoom =
+                self.config.maxZoom.map { Float($0) } ?? self.mapViewController.GMapView.maxZoom
             self.mapViewController.GMapView.setMinZoom(minZoom, maxZoom: maxZoom)
 
             if let mapTypeId = self.config.mapTypeId {
@@ -167,9 +178,11 @@ public class Map {
                 self.mapViewController.GMapView.animate(toBearing: heading)
             }
 
-            self.delegate.notifyListeners("onMapReady", data: [
-                "mapId": self.id
-            ])
+            self.delegate.notifyListeners(
+                "onMapReady",
+                data: [
+                    "mapId": self.id
+                ])
         }
     }
 
@@ -178,7 +191,8 @@ public class Map {
             let newWidth = round(Double(mapBounds.width))
             let newHeight = round(Double(mapBounds.height))
             let isWidthEqual = round(Double(self.mapViewController.view.bounds.width)) == newWidth
-            let isHeightEqual = round(Double(self.mapViewController.view.bounds.height)) == newHeight
+            let isHeightEqual =
+                round(Double(self.mapViewController.view.bounds.height)) == newHeight
 
             if !isWidthEqual || !isHeightEqual {
                 CATransaction.begin()
@@ -192,7 +206,9 @@ public class Map {
 
     func rebindTargetContainer(mapBounds: CGRect) {
         DispatchQueue.main.sync {
-            if let target = self.getTargetContainer(refWidth: round(Double(mapBounds.width)), refHeight: round(Double(mapBounds.height))) {
+            if let target = self.getTargetContainer(
+                refWidth: round(Double(mapBounds.width)), refHeight: round(Double(mapBounds.height))
+            ) {
                 self.targetViewController = target
                 target.tag = Map.MAP_TAG
                 target.removeAllSubview()
@@ -209,7 +225,9 @@ public class Map {
     private func getTargetContainer(refWidth: Double, refHeight: Double) -> UIView? {
         if let bridge = self.delegate.bridge {
             for item in bridge.webView!.getAllSubViews() {
-                let isScrollView = item.isKind(of: NSClassFromString("WKChildScrollView")!) || item.isKind(of: NSClassFromString("WKScrollView")!)
+                let isScrollView =
+                    item.isKind(of: NSClassFromString("WKChildScrollView")!)
+                    || item.isKind(of: NSClassFromString("WKScrollView")!)
                 let isBridgeScrollView = item.isEqual(bridge.webView?.scrollView)
 
                 if isScrollView && !isBridgeScrollView {
@@ -221,9 +239,12 @@ public class Map {
                     let actualHeightCeil = ceil(height / 2)
 
                     let isWidthEqual = width == refWidth
-                    let isHeightEqual = actualHeightFloor == refHeight || actualHeightCeil == refHeight
+                    let isHeightEqual =
+                        actualHeightFloor == refHeight || actualHeightCeil == refHeight
 
-                    if isWidthEqual && isHeightEqual && item.tag < self.targetViewController?.tag ?? Map.MAP_TAG {
+                    if isWidthEqual && isHeightEqual
+                        && item.tag < self.targetViewController?.tag ?? Map.MAP_TAG
+                    {
                         return item
                     }
                 }
@@ -244,7 +265,9 @@ public class Map {
 
     func enableTouch() {
         DispatchQueue.main.async {
-            if let target = self.targetViewController, let itemIndex = WKWebView.disabledTargets.firstIndex(of: target) {
+            if let target = self.targetViewController,
+                let itemIndex = WKWebView.disabledTargets.firstIndex(of: target)
+            {
                 WKWebView.disabledTargets.remove(at: itemIndex)
             }
         }
@@ -255,7 +278,8 @@ public class Map {
 
         DispatchQueue.main.sync {
             let urlConstructor: GMSTileURLConstructor = { x, y, zoom in
-                URL(string: tileOverlay.url
+                URL(
+                    string: tileOverlay.url
                         .replacingOccurrences(of: "{x}", with: "\(x)")
                         .replacingOccurrences(of: "{y}", with: "\(y)")
                         .replacingOccurrences(of: "{z}", with: "\(zoom)")
@@ -307,10 +331,86 @@ public class Map {
 
             self.markers[newMarker.hash.hashValue] = newMarker
 
+            if let iconSize = marker.iconSize {
+                self.markerIconSizes[newMarker.hash.hashValue] = iconSize  // add this
+            }
+
             markerHash = newMarker.hash.hashValue
         }
 
         return markerHash
+    }
+
+    func updateMarker(
+        markerId: Int, to target: LatLng, markerIcon: String?, bearing: Double?, duration: Double
+    ) throws {
+
+        guard let marker = markers[markerId] else {
+            throw GoogleMapErrors.markerNotFound
+        }
+
+        DispatchQueue.main.async {
+            // Swap icon if provided
+            if let iconUrl = markerIcon {
+                self.updateMarkerIcon(marker: marker, markerId: markerId, iconUrl: iconUrl)
+            }
+
+            // Change rotation only when a valid bearing is provided.
+            if let bearing, bearing.isFinite {
+               marker.rotation = bearing.truncatingRemainder(dividingBy: 360)
+            }
+
+            CATransaction.begin()
+            CATransaction.setAnimationDuration(duration)
+            marker.position = CLLocationCoordinate2D(
+                latitude: target.lat,
+                longitude: target.lng
+            )
+            CATransaction.commit()
+        }
+    }
+
+    private func updateMarkerIcon(marker: GMSMarker, markerId: Int, iconUrl: String) {
+        let iconSize = self.markerIconSizes[markerId]
+
+        func applyIcon(_ image: UIImage) {
+            marker.icon = iconSize != nil ? image.resizeImageTo(size: iconSize!) : image
+        }
+
+        if let cachedImage = self.markerIcons[iconUrl] {
+            applyIcon(cachedImage)
+        } else if iconUrl.starts(with: "https:") {
+            guard let url = URL(string: iconUrl) else { return }
+            URLSession.shared.dataTask(with: url) { (data, _, _) in
+                DispatchQueue.main.async {
+                    if let data = data, let image = UIImage(data: data) {
+                        self.markerIcons[iconUrl] = image
+                        applyIcon(image)
+                    }
+                }
+            }.resume()
+        } else if let image = UIImage(named: "public/\(iconUrl)") {
+            self.markerIcons[iconUrl] = image
+            applyIcon(image)
+        } else {
+            var detailedMessage = ""
+            if iconUrl.hasSuffix(".svg") {
+                detailedMessage = "SVG not supported."
+            }
+            print(
+                "CapacitorGoogleMaps Warning: could not load image '\(iconUrl)'. \(detailedMessage) Using default marker icon."
+            )
+        }
+    }
+
+    func setMarkerVisibility(markerId: Int, isVisible: Bool) throws {
+        guard let marker = markers[markerId] else {
+            throw GoogleMapErrors.markerNotFound
+        }
+
+        DispatchQueue.main.async {
+            marker.opacity = isVisible ? 1.0 : 0.0
+        }
     }
 
     func addMarkers(markers: [Marker]) throws -> [Int] {
@@ -489,7 +589,8 @@ public class Map {
         let animate = config.animate ?? false
 
         DispatchQueue.main.sync {
-            let newCamera = GMSCameraPosition(latitude: lat, longitude: lng, zoom: zoom, bearing: bearing, viewingAngle: angle)
+            let newCamera = GMSCameraPosition(
+                latitude: lat, longitude: lng, zoom: zoom, bearing: bearing, viewingAngle: angle)
 
             if animate {
                 self.mapViewController.GMapView.animate(to: newCamera)
@@ -536,7 +637,9 @@ public class Map {
 
     func setPadding(padding: GoogleMapPadding) throws {
         DispatchQueue.main.sync {
-            let mapInsets = UIEdgeInsets(top: CGFloat(padding.top), left: CGFloat(padding.left), bottom: CGFloat(padding.bottom), right: CGFloat(padding.right))
+            let mapInsets = UIEdgeInsets(
+                top: CGFloat(padding.top), left: CGFloat(padding.left),
+                bottom: CGFloat(padding.bottom), right: CGFloat(padding.right))
             self.mapViewController.GMapView.padding = mapInsets
         }
     }
@@ -559,7 +662,8 @@ public class Map {
     }
 
     func getMapLatLngBounds() -> GMSCoordinateBounds? {
-        return GMSCoordinateBounds(region: self.mapViewController.GMapView.projection.visibleRegion())
+        return GMSCoordinateBounds(
+            region: self.mapViewController.GMapView.projection.visibleRegion())
     }
 
     func fitBounds(bounds: GMSCoordinateBounds, padding: CGFloat) {
@@ -595,7 +699,8 @@ public class Map {
         newCircle.strokeColor = circle.strokeColor
         newCircle.strokeWidth = circle.strokeWidth
         newCircle.fillColor = circle.fillColor
-        newCircle.position = CLLocationCoordinate2D(latitude: circle.center.lat, longitude: circle.center.lng)
+        newCircle.position = CLLocationCoordinate2D(
+            latitude: circle.center.lat, longitude: circle.center.lng)
         newCircle.radius = CLLocationDistance(circle.radius)
         newCircle.isTappable = circle.tappable ?? false
         newCircle.zIndex = circle.zIndex
@@ -622,7 +727,8 @@ public class Map {
         polygon.shapes.forEach { shape in
             if shapeIndex == 0 {
                 shape.forEach { coord in
-                    outerShape.add(CLLocationCoordinate2D(latitude: coord.lat, longitude: coord.lng))
+                    outerShape.add(
+                        CLLocationCoordinate2D(latitude: coord.lat, longitude: coord.lng))
                 }
             } else {
                 let holeShape = GMSMutablePath()
@@ -678,7 +784,8 @@ public class Map {
 
     private func buildMarker(marker: Marker) -> GMSMarker {
         let newMarker = GMSMarker()
-        newMarker.position = CLLocationCoordinate2D(latitude: marker.coordinate.lat, longitude: marker.coordinate.lng)
+        newMarker.position = CLLocationCoordinate2D(
+            latitude: marker.coordinate.lat, longitude: marker.coordinate.lng)
         newMarker.title = marker.title
         newMarker.snippet = marker.snippet
         newMarker.isFlat = marker.isFlat ?? false
@@ -688,6 +795,13 @@ public class Map {
         if let iconAnchor = marker.iconAnchor {
             newMarker.groundAnchor = iconAnchor
         }
+
+        // All markers are attached to the map surface.
+        newMarker.isFlat = true
+
+        // Apply bearing when provided.
+        // A nil bearing defaults to 0 degrees.
+        newMarker.rotation = marker.bearing ?? 0.0
 
         // cache and reuse marker icon uiimages
         if let iconUrl = marker.iconUrl {
@@ -715,7 +829,9 @@ public class Map {
                         detailedMessage = "SVG not supported."
                     }
 
-                    print("CapacitorGoogleMaps Warning: could not load image '\(iconUrl)'. \(detailedMessage)  Using default marker icon.")
+                    print(
+                        "CapacitorGoogleMaps Warning: could not load image '\(iconUrl)'. \(detailedMessage)  Using default marker icon."
+                    )
                 }
             }
         } else {
@@ -746,7 +862,9 @@ extension WKWebView {
             return nil
         }
 
-        if let typeClass = NSClassFromString("WKChildScrollView"), let tempHitView = hitView, tempHitView.isKind(of: typeClass) {
+        if let typeClass = NSClassFromString("WKChildScrollView"), let tempHitView = hitView,
+            tempHitView.isKind(of: typeClass)
+        {
             for item in tempHitView.subviews.reversed() {
                 let convertPoint = item.convert(point, from: self)
                 if let hitTestView = item.hitTest(convertPoint, with: event) {
